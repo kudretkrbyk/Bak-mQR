@@ -1,0 +1,26 @@
+services:
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: vehicle_maintenance
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - ./backend/.env.example
+    depends_on:
+      - mariadb
+    ports:
+      - "5000:5000"
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:5173"
+volumes:
+  mariadb-data:

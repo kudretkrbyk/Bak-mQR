@@ -1,0 +1,53 @@
+import { Op } from "sequelize";
+import { Reminder, Vehicle, VehicleContact } from "../models/index.js";
+import { ok } from "../utils/apiResponse.js";
+import { AppError } from "../middlewares/errorHandler.js";
+import { openReminderWithWhatsApp } from "../services/messageProviders.js";
+function requireWorkshop(req) {
+    if (!req.user?.workshopId)
+        throw new AppError(403, "Servis kullanıcısı gerekli.");
+    return req.user.workshopId;
+}
+export async function listReminders(req, res) {
+    const workshopId = requireWorkshop(req);
+    return ok(res, await Reminder.findAll({ where: { workshopId }, include: [Vehicle, VehicleContact], order: [["scheduledAt", "ASC"]] }), "Hatırlatmalar.");
+}
+export async function todayReminders(req, res) {
+    const workshopId = requireWorkshop(req);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return ok(res, await Reminder.findAll({ where: { workshopId, scheduledAt: { [Op.gte]: start, [Op.lt]: end } }, include: [Vehicle, VehicleContact] }), "Bugünkü hatırlatmalar.");
+}
+export async function upcomingReminders(req, res) {
+    const workshopId = requireWorkshop(req);
+    return ok(res, await Reminder.findAll({ where: { workshopId, scheduledAt: { [Op.gte]: new Date() }, status: { [Op.in]: ["PENDING", "READY"] } }, include: [Vehicle, VehicleContact], limit: 50 }), "Yaklaşan hatırlatmalar.");
+}
+export async function openWhatsapp(req, res) {
+    const workshopId = requireWorkshop(req);
+    const reminder = await Reminder.findOne({ where: { id: req.params.id, workshopId } });
+    if (!reminder)
+        throw new AppError(404, "Hatırlatma bulunamadı.");
+    const vehicle = await Vehicle.findByPk(reminder.vehicleId);
+    const contact = reminder.vehicleContactId ? await VehicleContact.findByPk(reminder.vehicleContactId) : null;
+    if (!vehicle || !contact)
+        throw new AppError(422, "WhatsApp bağlantısı için telefon bulunamadı.");
+    return ok(res, await openReminderWithWhatsApp(reminder, vehicle, contact), "WhatsApp bağlantısı hazır.");
+}
+export async function markSent(req, res) {
+    const workshopId = requireWorkshop(req);
+    const reminder = await Reminder.findOne({ where: { id: req.params.id, workshopId } });
+    if (!reminder)
+        throw new AppError(404, "Hatırlatma bulunamadı.");
+    await reminder.update({ status: "SENT", sentAt: new Date() });
+    return ok(res, reminder, "Gönderildi olarak işaretlendi.");
+}
+export async function cancelReminder(req, res) {
+    const workshopId = requireWorkshop(req);
+    const reminder = await Reminder.findOne({ where: { id: req.params.id, workshopId } });
+    if (!reminder)
+        throw new AppError(404, "Hatırlatma bulunamadı.");
+    await reminder.update({ status: "CANCELLED" });
+    return ok(res, reminder, "Hatırlatma iptal edildi.");
+}
