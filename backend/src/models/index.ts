@@ -224,6 +224,7 @@ VoiceUpload.init({
 }, { sequelize, tableName: "voice_uploads", paranoid: true });
 
 Workshop.hasMany(User, { foreignKey: "workshopId" });
+User.belongsTo(Workshop, { foreignKey: "workshopId" });
 Workshop.hasMany(Vehicle, { foreignKey: "workshopId" });
 Workshop.hasMany(ServiceRecord, { foreignKey: "workshopId" });
 Workshop.hasMany(Reminder, { foreignKey: "workshopId" });

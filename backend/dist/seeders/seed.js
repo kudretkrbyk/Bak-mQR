@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { ServiceRecordService } from "../services/serviceRecordService.js";
-import { User, Workshop } from "../models/index.js";
+import { ServiceRecord, User, Vehicle, Workshop } from "../models/index.js";
+import { normalizePlate } from "../utils/normalizers.js";
 export async function seedDemoData() {
     const adminHash = await bcrypt.hash("Admin123!", 10);
     await User.findOrCreate({
@@ -16,6 +17,10 @@ export async function seedDemoData() {
         where: { email: "usta@example.com" },
         defaults: { name: "Usta", email: "usta@example.com", passwordHash: userHash, role: "WORKSHOP_USER", workshopId: workshop.id, isActive: true }
     });
+    const existingVehicle = await Vehicle.findOne({ where: { workshopId: workshop.id, normalizedPlate: normalizePlate("34 ABC 123") } });
+    const existingRecord = existingVehicle ? await ServiceRecord.findOne({ where: { workshopId: workshop.id, vehicleId: existingVehicle.id } }) : null;
+    if (existingRecord)
+        return;
     await new ServiceRecordService().create({
         workshopId: workshop.id,
         userId: user.id,
