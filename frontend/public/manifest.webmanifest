@@ -3,6 +3,7 @@
   "short_name": "Bakım QR",
   "start_url": "/",
   "display": "standalone",
+  "scope": "/",
   "background_color": "#f7f8f5",
   "theme_color": "#0f766e",
   "icons": [
@@ -10,6 +11,18 @@
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
