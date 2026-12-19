@@ -1,0 +1,6 @@
+ALTER TABLE service_records ADD COLUMN IF NOT EXISTS voiceUploadId INT UNSIGNED NULL;
+ALTER TABLE voice_uploads ADD COLUMN IF NOT EXISTS parsedData JSON NULL;
+ALTER TABLE service_records ADD COLUMN IF NOT EXISTS rawTranscript TEXT NULL;
+ALTER TABLE service_records ADD COLUMN IF NOT EXISTS normalizedTranscript TEXT NULL;
+ALTER TABLE voice_uploads ADD COLUMN IF NOT EXISTS rawTranscript TEXT NULL;
+ALTER TABLE voice_uploads ADD COLUMN IF NOT EXISTS normalizedTranscript TEXT NULL;

@@ -1,16 +1,18 @@
-import { sequelize } from "../config/database.js";
-import { logger } from "../config/logger.js";
-import { Reminder, ServiceRecord, Vehicle, VehicleContact, Workshop } from "../models/index.js";
-import { formatPlate, normalizePhone, normalizePlate } from "../utils/normalizers.js";
-import { createPublicToken } from "../utils/token.js";
-import { generateQrDataUrl, publicVehicleUrl } from "./qrService.js";
-import { buildReminderMessage } from "./messageProviders.js";
+import { sequelize } from '../config/database.js';
+import { logger } from '../config/logger.js';
+import { Reminder, ServiceRecord, Vehicle, VehicleContact, VoiceUpload, Workshop, } from '../models/index.js';
+import { formatPlate, normalizePhone, normalizePlate, } from '../utils/normalizers.js';
+import { createPublicToken } from '../utils/token.js';
+import { generateQrDataUrl, publicVehicleUrl } from './qrService.js';
+import { buildReminderMessage } from './messageProviders.js';
 export class ServiceRecordService {
     async create(input) {
         return sequelize.transaction(async (transaction) => {
-            const workshop = await Workshop.findByPk(input.workshopId, { transaction });
+            const workshop = await Workshop.findByPk(input.workshopId, {
+                transaction,
+            });
             if (!workshop)
-                throw new Error("Servis bulunamadı.");
+                throw new Error('Servis bulunamadı.');
             const vehicle = await this.findOrCreateVehicle(input, transaction);
             const contact = await this.upsertContact(vehicle.id, input, transaction);
             const serviceRecord = await ServiceRecord.create({
@@ -22,13 +24,35 @@ export class ServiceRecordService {
                 nextServiceMileage: input.nextServiceMileage ?? null,
                 nextServiceDate: input.nextServiceDate ?? null,
                 privateNote: input.privateNote ?? null,
-                sourceType: input.sourceType ?? "MANUAL",
+                sourceType: input.sourceType ?? 'MANUAL',
                 rawTranscript: input.rawTranscript ?? null,
-                createdByUserId: input.userId
+                normalizedTranscript: input.normalizedTranscript ?? null,
+                voiceUploadId: input.voiceUploadId ?? null,
+                createdByUserId: input.userId,
             }, { transaction });
+            if (input.voiceUploadId) {
+                const voiceUpload = await VoiceUpload.findOne({
+                    where: { id: input.voiceUploadId, workshopId: input.workshopId },
+                    transaction,
+                });
+                if (!voiceUpload)
+                    throw new Error('Ses kaydı bulunamadı.');
+                await voiceUpload.update({ status: 'COMPLETED' }, { transaction });
+            }
             const reminder = await this.createInitialReminder(workshop, vehicle, contact, serviceRecord, transaction);
-            logger.info({ workshopId: input.workshopId, vehicleId: vehicle.id, serviceRecordId: serviceRecord.id }, "service record created");
-            return { vehicle, serviceRecord, qrUrl: vehicle.publicToken ? publicVehicleUrl(vehicle.publicToken) : null, reminder };
+            logger.info({
+                workshopId: input.workshopId,
+                vehicleId: vehicle.id,
+                serviceRecordId: serviceRecord.id,
+            }, 'service record created');
+            return {
+                vehicle,
+                serviceRecord,
+                qrUrl: vehicle.publicToken
+                    ? publicVehicleUrl(vehicle.publicToken)
+                    : null,
+                reminder,
+            };
         });
     }
     async findOrCreateVehicle(input, transaction) {
@@ -40,9 +64,9 @@ export class ServiceRecordService {
                 plate: formatPlate(input.plate),
                 normalizedPlate,
                 optionalCustomerName: input.optionalCustomerName ?? null,
-                publicToken: createPublicToken()
+                publicToken: createPublicToken(),
             },
-            transaction
+            transaction,
         });
         const updates = {};
         if (!vehicle.publicToken)
@@ -57,7 +81,10 @@ export class ServiceRecordService {
     }
     async upsertContact(vehicleId, input, transaction) {
         const normalizedPhone = normalizePhone(input.phone);
-        let contact = await VehicleContact.findOne({ where: { vehicleId, normalizedPhone }, transaction });
+        let contact = await VehicleContact.findOne({
+            where: { vehicleId, normalizedPhone },
+            transaction,
+        });
         if (contact) {
             await contact.update({ isActive: true, phone: input.phone }, { transaction });
             return contact;
@@ -68,8 +95,8 @@ export class ServiceRecordService {
             phone: input.phone,
             normalizedPhone,
             isActive: true,
-            consentStatus: input.consentGranted ? "GRANTED" : "UNKNOWN",
-            consentDate: input.consentGranted ? new Date() : null
+            consentStatus: input.consentGranted ? 'GRANTED' : 'UNKNOWN',
+            consentDate: input.consentGranted ? new Date() : null,
         }, { transaction });
         return contact;
     }
@@ -79,20 +106,20 @@ export class ServiceRecordService {
         const scheduledAt = new Date(record.nextServiceDate);
         scheduledAt.setUTCDate(scheduledAt.getUTCDate() - 30);
         const [reminder] = await Reminder.findOrCreate({
-            where: { serviceRecordId: record.id, type: "NEXT_SERVICE", scheduledAt },
+            where: { serviceRecordId: record.id, type: 'NEXT_SERVICE', scheduledAt },
             defaults: {
                 workshopId: workshop.id,
                 vehicleId: vehicle.id,
                 serviceRecordId: record.id,
                 vehicleContactId: contact.id,
-                type: "NEXT_SERVICE",
+                type: 'NEXT_SERVICE',
                 scheduledAt,
-                status: scheduledAt <= new Date() ? "READY" : "PENDING",
-                channel: "WHATSAPP_LINK",
-                messageTemplateKey: "next_service_30d",
-                messageContent: buildReminderMessage(workshop, vehicle, record)
+                status: scheduledAt <= new Date() ? 'READY' : 'PENDING',
+                channel: 'WHATSAPP_LINK',
+                messageTemplateKey: 'next_service_30d',
+                messageContent: buildReminderMessage(workshop, vehicle, record),
             },
-            transaction
+            transaction,
         });
         return reminder;
     }

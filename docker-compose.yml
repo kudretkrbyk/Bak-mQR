@@ -6,6 +6,11 @@ services:
       MARIADB_DATABASE: vehicle_maintenance
     ports:
       - "3306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     volumes:
       - mariadb-data:/var/lib/mysql
   backend:
@@ -13,8 +18,16 @@ services:
       context: ./backend
     env_file:
       - ./backend/.env.example
+    environment:
+      DB_HOST: mariadb
+      DB_PASSWORD: root
+      LOCAL_STT_PYTHON: /app/local-stt/.venv/bin/python
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
-      - mariadb
+      mariadb:
+        condition: service_healthy
     ports:
       - "5000:5000"
   frontend:

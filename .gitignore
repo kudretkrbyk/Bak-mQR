@@ -4,3 +4,5 @@ frontend/.env
 backend/dist
 frontend/dist
 backend/uploads
+backend/local-stt/.venv
+frontend/certs/*.pem
